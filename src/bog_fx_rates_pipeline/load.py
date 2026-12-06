@@ -7,6 +7,7 @@ from datetime import date
 from pathlib import Path
 
 import polars as pl
+import psycopg
 
 from bog_fx_rates_pipeline.transform import build_features
 
@@ -63,8 +64,14 @@ SILVER_COLUMNS = ["rate_date", "pair", "buying", "selling", "mid"]
 
 
 @contextmanager
-def open_database(database: str) -> Iterator[tuple[sqlite3.Cursor, str]]:
+def open_database(database: str) -> Iterator[tuple[sqlite3.Cursor | psycopg.Cursor, str]]:
     """Open the database, create the tables, and commit only if everything succeeds."""
+    if database.startswith(("postgresql://", "postgres://")):
+        with psycopg.connect(database, connect_timeout=10) as connection:  # Commits on success.
+            connection.execute(TABLES)
+            with connection.cursor() as cursor:
+                yield cursor, "%s"
+        return
     Path(database).parent.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(database)) as connection:
         connection.executescript(TABLES)
@@ -81,9 +88,9 @@ def save(database: str, silver: pl.DataFrame) -> int:
     with open_database(database) as (cursor, p):
         cursor.executemany(UPSERT_SILVER.format(p=p), silver.select(SILVER_COLUMNS).rows())
         cursor.execute(f"SELECT {', '.join(SILVER_COLUMNS)} FROM fx_rates_daily")
-        stored = pl.DataFrame(
-            cursor.fetchall(), schema=SILVER_COLUMNS, orient="row"
-        ).with_columns(pl.col("rate_date").cast(pl.String).str.to_date())
+        stored = pl.DataFrame(cursor.fetchall(), schema=SILVER_COLUMNS, orient="row").with_columns(
+            pl.col("rate_date").cast(pl.String).str.to_date()
+        )
         gold = build_features(stored)
         cursor.executemany(UPSERT_GOLD.format(p=p), gold.rows())
     return gold.height
