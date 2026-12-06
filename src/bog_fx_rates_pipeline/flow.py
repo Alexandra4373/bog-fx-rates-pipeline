@@ -35,15 +35,19 @@ def check(payload: dict) -> tuple[pl.DataFrame, pl.DataFrame]:
 def store(database: str, silver: pl.DataFrame) -> int:
     return load.save(database, silver)
 
-
 @flow(name="bog-fx-rates-pipeline", log_prints=True)
-def fx_pipeline(write_bronze: bool = True) -> None:
+def fx_pipeline(
+    write_bronze: bool = True,
+    database_secret: str | None = None,
+) -> None:
     """Load the Bank of Ghana exchange rates: fetch, keep Bronze, validate, save Silver and Gold.
 
     The source returns its whole history on every call, so each run re-reads everything.
     Upserts make that safe, and a missed run is repaired by the next one.
+     Set database_secret to the name of a Prefect Secret block that holds a PostgreSQL URL.
     """
-    database = config.DATABASE
+        # In Prefect Cloud the URL comes from a Secret block. Locally it comes from config (.env).
+    database = Secret.load(database_secret).get() if database_secret else config.DATABASE
     payload = fetch()
     if write_bronze:
         keep_bronze(payload)
