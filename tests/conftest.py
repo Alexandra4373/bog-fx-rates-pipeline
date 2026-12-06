@@ -12,6 +12,7 @@ def prefect_for_tests():
     with prefect_test_harness():
         yield
 
+
 DIRECT = "AUD CAD CHF CNY DKK EUR GBP JPY NOK NZD SEK USD WAU ZAR".split()
 REVERSED = "GMD MRO NGN SLL XOF".split()
 PAIRS = [f"{code}GHS" for code in DIRECT] + [f"GHS{code}" for code in REVERSED]

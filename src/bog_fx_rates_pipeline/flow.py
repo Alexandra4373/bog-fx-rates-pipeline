@@ -35,6 +35,7 @@ def check(payload: dict) -> tuple[pl.DataFrame, pl.DataFrame]:
 def store(database: str, silver: pl.DataFrame) -> int:
     return load.save(database, silver)
 
+
 @flow(name="bog-fx-rates-pipeline", log_prints=True)
 def fx_pipeline(
     write_bronze: bool = True,
@@ -46,7 +47,7 @@ def fx_pipeline(
     Upserts make that safe, and a missed run is repaired by the next one.
      Set database_secret to the name of a Prefect Secret block that holds a PostgreSQL URL.
     """
-        # In Prefect Cloud the URL comes from a Secret block. Locally it comes from config (.env).
+    # In Prefect Cloud the URL comes from a Secret block. Locally it comes from config (.env).
     database = Secret.load(database_secret).get() if database_secret else config.DATABASE
     payload = fetch()
     if write_bronze:
