@@ -1,13 +1,13 @@
 # How Prefect Cloud gets and runs this project's code.
 name: bog-fx-rates-pipeline
 
-# Before every run, Prefect clones the repository and moves into src/,
-# so that `import my_pipeline` works.
+# Before every run, Prefect clones the exact commit that CI tested and moves into src/,
+# so that `import bog_fx_rates_pipeline` works.
 pull:
   - prefect.deployments.steps.git_clone:
       id: clone
       repository: https://github.com/Alexandra4373/bog-fx-rates-pipeline.git
-      branch: main
+      commit_sha: "{{ $PREFECT_CODE_REVISION }}"
   - prefect.deployments.steps.set_working_directory:
       directory: "{{ clone.directory }}/src"
 
@@ -18,7 +18,6 @@ deployments:
       name: Prefect Cloud
     work_pool:
       name: my-managed-pool
-
     schedules:
       - cron: "0 9 * * 1-5"
         timezone: Africa/Accra
@@ -27,3 +26,26 @@ deployments:
     entrypoint: bog_fx_rates_pipeline/plan_sketch.py:plan_sketch
     work_pool:
       name: my-managed-pool
+
+  - name: daily-fx-rates
+    version: "{{ $PREFECT_CODE_REVISION }}"
+    description: Load the Bank of Ghana exchange rates into Supabase.
+    entrypoint: bog_fx_rates_pipeline/flow.py:fx_pipeline
+    parameters:
+      write_bronze: false # The cloud container's disk disappears after each run.
+      database_secret: bog-fx-rates-database
+    work_pool:
+      name: my-managed-pool
+      job_variables:
+        image: prefecthq/prefect:3-python3.12
+        # Installed before each run. Keep these equal to the versions in uv.lock.
+        pip_packages:
+          - prefect==v3.9.4
+          - polars[rtcompat] ==v2.1.0
+          - httpx==v0.28.1
+          - python-dotenv==v1.2.4
+          - "psycopg[binary]==v3.3.9"
+    concurrency_limit: 1
+    schedules:
+      - cron: "0 8 * * *"
+        timezone: UTC

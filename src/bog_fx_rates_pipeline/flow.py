@@ -4,6 +4,7 @@ import argparse
 
 import polars as pl
 from prefect import flow, get_run_logger, task
+from prefect.blocks.system import Secret
 
 from bog_fx_rates_pipeline import config, extract, load
 from bog_fx_rates_pipeline.validate import validate_rates
@@ -36,13 +37,18 @@ def store(database: str, silver: pl.DataFrame) -> int:
 
 
 @flow(name="bog-fx-rates-pipeline", log_prints=True)
-def fx_pipeline(write_bronze: bool = True) -> None:
+def fx_pipeline(
+    write_bronze: bool = True,
+    database_secret: str | None = None,
+) -> None:
     """Load the Bank of Ghana exchange rates: fetch, keep Bronze, validate, save Silver and Gold.
 
     The source returns its whole history on every call, so each run re-reads everything.
     Upserts make that safe, and a missed run is repaired by the next one.
+     Set database_secret to the name of a Prefect Secret block that holds a PostgreSQL URL.
     """
-    database = config.DATABASE
+    # In Prefect Cloud the URL comes from a Secret block. Locally it comes from config (.env).
+    database = Secret.load(database_secret).get() if database_secret else config.DATABASE
     payload = fetch()
     if write_bronze:
         keep_bronze(payload)
@@ -58,10 +64,11 @@ def fx_pipeline(write_bronze: bool = True) -> None:
 def main() -> None:
     """Command line: run once, or serve on a daily schedule."""
     parser = argparse.ArgumentParser(description="Load Bank of Ghana exchange rates.")
-    parser.add_argument("--serve", action="store_true", help="Run every day at 08:00 UTC")
+    parser.add_argument("--serve", action="store_true", help="Run on a daily schedule")
+    parser.add_argument("--cron", default="0 8 * * *", help="Cron schedule, default 08:00 UTC")
     args = parser.parse_args()
     if args.serve:
-        fx_pipeline.serve(name="daily", cron="0 8 * * *")
+        fx_pipeline.serve(name="daily", cron=args.cron)
     else:
         fx_pipeline()
     print(load.count_rows(config.DATABASE))

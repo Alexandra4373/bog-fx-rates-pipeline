@@ -35,8 +35,7 @@ def test_a_corrected_value_updates_the_row_instead_of_adding_one(tmp_path):
     assert load.count_rows(database) == FULL
     with closing(sqlite3.connect(database)) as connection:
         (selling,) = connection.execute(
-            "SELECT selling FROM fx_rates_daily "
-            "WHERE rate_date = '2026-01-05' AND pair = 'AUDGHS'"
+            "SELECT selling FROM fx_rates_daily WHERE rate_date = '2026-01-05' AND pair = 'AUDGHS'"
         ).fetchone()
     assert selling == 10.4
 

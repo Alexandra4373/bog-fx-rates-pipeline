@@ -1,6 +1,7 @@
 """Shared test setup."""
 
 from datetime import date, timedelta
+
 import pytest
 from prefect.testing.utilities import prefect_test_harness
 
@@ -10,6 +11,7 @@ def prefect_for_tests():
     """Run every flow in the tests against a throwaway Prefect database."""
     with prefect_test_harness():
         yield
+
 
 DIRECT = "AUD CAD CHF CNY DKK EUR GBP JPY NOK NZD SEK USD WAU ZAR".split()
 REVERSED = "GMD MRO NGN SLL XOF".split()
