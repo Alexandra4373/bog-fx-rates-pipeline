@@ -4,6 +4,7 @@ import argparse
 
 import polars as pl
 from prefect import flow, get_run_logger, task
+from prefect.blocks.system import Secret
 
 from bog_fx_rates_pipeline import config, extract, load
 from bog_fx_rates_pipeline.validate import validate_rates
@@ -58,10 +59,11 @@ def fx_pipeline(write_bronze: bool = True) -> None:
 def main() -> None:
     """Command line: run once, or serve on a daily schedule."""
     parser = argparse.ArgumentParser(description="Load Bank of Ghana exchange rates.")
-    parser.add_argument("--serve", action="store_true", help="Run every day at 08:00 UTC")
+    parser.add_argument("--serve", action="store_true", help="Run on a daily schedule")
+    parser.add_argument("--cron", default="0 8 * * *", help="Cron schedule, default 08:00 UTC")
     args = parser.parse_args()
     if args.serve:
-        fx_pipeline.serve(name="daily", cron="0 8 * * *")
+        fx_pipeline.serve(name="daily", cron=args.cron)
     else:
         fx_pipeline()
     print(load.count_rows(config.DATABASE))
