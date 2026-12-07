@@ -40,11 +40,11 @@ deployments:
         image: prefecthq/prefect:3-python3.12
         # Installed before each run. Keep these equal to the versions in uv.lock.
         pip_packages:
-          - prefect==v3.9.4
-          - polars[rtcompat] ==v2.1.0
-          - httpx==v0.28.1
-          - python-dotenv==v1.2.4
-          - "psycopg[binary]==v3.3.9"
+          - prefect==3.9.4
+          - "polars[rtcompat]==2.1.0"
+          - httpx==0.28.1
+          - python-dotenv==1.2.4
+          - "psycopg[binary]==3.3.9"
     concurrency_limit: 1
     schedules:
       - cron: "0 8 * * *"
